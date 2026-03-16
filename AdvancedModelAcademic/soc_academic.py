@@ -1,80 +1,45 @@
 #!/usr/bin/env python3
 
-"""
-Academic Microarchitecture Simulator
-Simplified OoO CPU inspired by gem5 style models
-"""
-
 from dataclasses import dataclass
 from collections import deque, defaultdict
 import random
 
-
 # =========================================================
-# CONFIGURATION
+# CONFIG
 # =========================================================
 
 @dataclass
-class CPUConfig:
+class SoCConfig:
 
-    freq_mhz: int = 1000
+    num_cores: int = 4
 
+    cpu_freq_mhz: int = 900
+    local_ic_freq_mhz: int = 300
+    ddr_ic_freq_mhz: int = 300
+
+    cdc_latency_cycles: int = 10
+
+    ddr_slots: int = 8
+
+    # OoO core
     fetch_width: int = 4
     issue_width: int = 4
     commit_width: int = 4
 
-    rob_size: int = 64
-    iq_size: int = 32
+    rob_size: int = 96
+    iq_size: int = 48
+
+    arch_regs: int = 32
+    phys_regs: int = 128
+
+    # caches
+    l1_size: int = 32
+    l2_size: int = 512
 
     l1_latency: int = 3
-    l2_latency: int = 12
+    l2_latency: int = 15
+
     ddr_latency: int = 80
-
-    branch_mispredict_penalty: int = 10
-
-
-# =========================================================
-# INSTRUCTION MODEL
-# =========================================================
-
-class Instruction:
-
-    def __init__(self, pc):
-
-        self.pc = pc
-        self.is_load = random.random() < 0.2
-        self.is_store = random.random() < 0.1
-        self.is_branch = random.random() < 0.15
-
-        self.executed = False
-        self.ready = False
-        self.done_cycle = None
-
-
-# =========================================================
-# BRANCH PREDICTOR
-# =========================================================
-
-class BranchPredictor:
-
-    def __init__(self):
-
-        self.table = defaultdict(lambda: 2)
-
-    def predict(self, pc):
-
-        return self.table[pc] >= 2
-
-    def update(self, pc, taken):
-
-        val = self.table[pc]
-
-        if taken:
-            val = min(3, val + 1)
-        else:
-            val = max(0, val - 1)
-
-        self.table[pc] = val
 
 
 # =========================================================
@@ -83,52 +48,121 @@ class BranchPredictor:
 
 class Cache:
 
-    def __init__(self, latency, size=1024):
+    def __init__(self, size, latency):
 
-        self.latency = latency
         self.size = size
+        self.latency = latency
 
-        self.storage = {}
-        self.access_counter = 0
-
-        self.hits = 0
-        self.misses = 0
+        self.data = {}
+        self.time = 0
 
     def access(self, addr):
 
-        self.access_counter += 1
+        self.time += 1
 
-        if addr in self.storage:
+        if addr in self.data:
 
-            self.hits += 1
-            self.storage[addr] = self.access_counter
-
+            self.data[addr] = self.time
             return True, self.latency
 
-        self.misses += 1
+        if len(self.data) >= self.size:
 
-        if len(self.storage) >= self.size:
+            lru = min(self.data, key=self.data.get)
+            del self.data[lru]
 
-            lru = min(self.storage, key=self.storage.get)
-            del self.storage[lru]
-
-        self.storage[addr] = self.access_counter
+        self.data[addr] = self.time
 
         return False, self.latency
+
+
+# =========================================================
+# CDC
+# =========================================================
+
+class CDC:
+
+    def __init__(self, config):
+
+        self.lat_cycles = config.cdc_latency_cycles
+        self.cpu_freq = config.cpu_freq_mhz
+
+    def latency_ns(self):
+
+        cycle = 1000 / self.cpu_freq
+        return self.lat_cycles * cycle
+
+
+# =========================================================
+# DDR INTERCONNECT WITH SLOTS
+# =========================================================
+
+class DDRInterconnect:
+
+    def __init__(self, config):
+
+        self.slots = config.ddr_slots
+        self.ddr_latency = config.ddr_latency
+
+        self.transaction = 0
+        self.accesses = 0
+
+    def schedule(self, core):
+
+        current_slot = self.transaction % self.slots
+        assigned = core % self.slots
+
+        if current_slot == assigned:
+            wait = 0
+        elif assigned > current_slot:
+            wait = assigned - current_slot
+        else:
+            wait = self.slots - current_slot + assigned
+
+        self.transaction += 1
+
+        return wait
+
+    def access(self, core, addr):
+
+        wait = self.schedule(core)
+
+        self.accesses += 1
+
+        return wait * 10 + self.ddr_latency
+
+
+# =========================================================
+# LOCAL INTERCONNECT
+# =========================================================
+
+class LocalInterconnect:
+
+    def __init__(self, config):
+
+        self.latency = 5
+
+    def access(self):
+
+        return self.latency
 
 
 # =========================================================
 # MEMORY SYSTEM
 # =========================================================
 
-class MemorySystem:
+class MemoryHierarchy:
 
-    def __init__(self, config: CPUConfig):
+    def __init__(self, config, core_id, ddr, cdc):
 
-        self.l1 = Cache(config.l1_latency, 256)
-        self.l2 = Cache(config.l2_latency, 1024)
+        self.l1 = Cache(config.l1_size, config.l1_latency)
+        self.l2 = Cache(config.l2_size, config.l2_latency)
 
-        self.ddr_latency = config.ddr_latency
+        self.core_id = core_id
+
+        self.local_ic = LocalInterconnect(config)
+
+        self.ddr = ddr
+        self.cdc = cdc
 
     def access(self, addr):
 
@@ -137,16 +171,42 @@ class MemorySystem:
         if hit:
             return lat
 
+        lat += self.local_ic.access()
+
         hit, lat2 = self.l2.access(addr)
 
         if hit:
             return lat + lat2
 
-        return lat + lat2 + self.ddr_latency
+        lat += lat2
+
+        lat += self.cdc.latency_ns()
+
+        lat += self.ddr.access(self.core_id, addr)
+
+        lat += self.cdc.latency_ns()
+
+        return lat
 
 
 # =========================================================
-# REORDER BUFFER
+# INSTRUCTION
+# =========================================================
+
+class Instruction:
+
+    def __init__(self, pc):
+
+        self.pc = pc
+
+        self.is_load = random.random() < 0.2
+        self.is_store = random.random() < 0.1
+
+        self.ready = False
+
+
+# =========================================================
+# ROB
 # =========================================================
 
 class ROBEntry:
@@ -157,22 +217,20 @@ class ROBEntry:
         self.ready = False
 
 
-class ReorderBuffer:
+class ROB:
 
     def __init__(self, size):
 
-        self.size = size
         self.entries = deque()
+        self.size = size
 
-    def can_allocate(self):
+    def can_alloc(self):
 
         return len(self.entries) < self.size
 
-    def allocate(self, instr):
+    def alloc(self, entry):
 
-        entry = ROBEntry(instr)
         self.entries.append(entry)
-        return entry
 
     def commit(self, width):
 
@@ -200,7 +258,7 @@ class IssueQueue:
         self.size = size
         self.entries = []
 
-    def can_allocate(self):
+    def can_alloc(self):
 
         return len(self.entries) < self.size
 
@@ -224,64 +282,53 @@ class IssueQueue:
 
 
 # =========================================================
-# CPU CORE
+# OOO CORE
 # =========================================================
 
-class CPUCore:
+class OoOCore:
 
-    def __init__(self, config: CPUConfig):
+    def __init__(self, core_id, config, mem):
 
+        self.id = core_id
         self.config = config
+        self.mem = mem
 
-        self.pc = 0
-        self.cycle = 0
+        self.pc = core_id * 0x10000
 
-        self.branch_predictor = BranchPredictor()
-
-        self.rob = ReorderBuffer(config.rob_size)
+        self.rob = ROB(config.rob_size)
         self.iq = IssueQueue(config.iq_size)
 
-        self.memory = MemorySystem(config)
+        self.executing = []
 
-        self.inflight_exec = []
-
+        self.cycle = 0
         self.instructions = 0
-
-        self.stalls = 0
-
-    # -----------------------------------------------------
 
     def fetch(self):
 
-        fetched = []
+        instrs = []
 
         for _ in range(self.config.fetch_width):
 
             instr = Instruction(self.pc)
             self.pc += 4
 
-            fetched.append(instr)
+            instrs.append(instr)
 
-        return fetched
+        return instrs
 
-    # -----------------------------------------------------
-
-    def decode_rename(self, instrs):
+    def rename(self, instrs):
 
         for instr in instrs:
 
-            if not self.rob.can_allocate():
-                self.stalls += 1
+            if not self.rob.can_alloc():
                 return
 
-            if not self.iq.can_allocate():
-                self.stalls += 1
+            if not self.iq.can_alloc():
                 return
 
-            self.rob.allocate(instr)
+            self.rob.alloc(ROBEntry(instr))
+
             self.iq.insert(instr)
-
-    # -----------------------------------------------------
 
     def issue(self):
 
@@ -294,91 +341,109 @@ class CPUCore:
             if instr.is_load or instr.is_store:
 
                 addr = instr.pc * 64
-                latency = self.memory.access(addr)
+                latency = self.mem.access(addr)
 
-            done_cycle = self.cycle + latency
+            done = self.cycle + latency
 
-            self.inflight_exec.append((done_cycle, instr))
+            self.executing.append((done, instr))
 
-    # -----------------------------------------------------
+    def complete(self):
 
-    def execute_complete(self):
-
-        for done, instr in list(self.inflight_exec):
+        for done, instr in list(self.executing):
 
             if done <= self.cycle:
 
-                instr.executed = True
-                instr.ready = True
+                for e in self.rob.entries:
 
-                for entry in self.rob.entries:
-                    if entry.instr == instr:
-                        entry.ready = True
-                        break
+                    if e.instr == instr:
+                        e.ready = True
 
-                self.inflight_exec.remove((done, instr))
-
-    # -----------------------------------------------------
+                self.executing.remove((done, instr))
 
     def commit(self):
 
-        committed = self.rob.commit(self.config.commit_width)
+        c = self.rob.commit(self.config.commit_width)
 
-        self.instructions += committed
-
-    # -----------------------------------------------------
+        self.instructions += c
 
     def step(self):
 
-        self.execute_complete()
+        self.complete()
 
         self.commit()
 
         self.issue()
 
-        fetched = self.fetch()
+        instrs = self.fetch()
 
-        self.decode_rename(fetched)
+        self.rename(instrs)
 
         self.cycle += 1
 
-    # -----------------------------------------------------
+
+# =========================================================
+# SOC
+# =========================================================
+
+class SoC:
+
+    def __init__(self, config):
+
+        self.ddr = DDRInterconnect(config)
+
+        self.cdc = CDC(config)
+
+        self.memories = [
+            MemoryHierarchy(config, i, self.ddr, self.cdc)
+            for i in range(config.num_cores)
+        ]
+
+        self.cores = [
+            OoOCore(i, config, self.memories[i])
+            for i in range(config.num_cores)
+        ]
 
     def run(self, cycles):
 
         for _ in range(cycles):
 
-            self.step()
+            for c in self.cores:
 
-    # -----------------------------------------------------
+                c.step()
 
     def report(self):
 
-        ipc = self.instructions / self.cycle
+        print("\n===== SoC REPORT =====")
 
-        print("\n=== CPU REPORT ===")
+        total_instr = 0
+        total_cycles = 0
 
-        print("Cycles:", self.cycle)
-        print("Instructions:", self.instructions)
-        print("IPC:", round(ipc, 3))
-        print("Stalls:", self.stalls)
+        for c in self.cores:
+
+            ipc = c.instructions / c.cycle
+
+            print(f"\nCore {c.id}")
+            print("cycles:", c.cycle)
+            print("instructions:", c.instructions)
+            print("IPC:", round(ipc,3))
+
+            total_instr += c.instructions
+            total_cycles += c.cycle
+
+        print("\nDDR accesses:", self.ddr.accesses)
+        print("Global IPC:", round(total_instr/total_cycles,3))
 
 
 # =========================================================
 # MAIN
 # =========================================================
 
-def main():
-
-    config = CPUConfig()
-
-    cpu = CPUCore(config)
-
-    cpu.run(10000)
-
-    cpu.report()
-
-
 if __name__ == "__main__":
 
-    main()
+    config = SoCConfig()
+
+    soc = SoC(config)
+
+    soc.run(20000)
+
+    soc.report()

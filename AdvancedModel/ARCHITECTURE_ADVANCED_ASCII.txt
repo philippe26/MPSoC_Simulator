@@ -1,0 +1,384 @@
+================================================================================
+          SoC ADVANCED ARCHITECTURE - DIAGRAMMES DÉTAILLÉS
+================================================================================
+
+1️⃣  NOUVELLE ARCHITECTURE - VUE GLOBALE
+================================================================================
+
+                    Advanced SoC Multi-Domain Architecture
+
+    ┌──────────────────────────────────────────────────────────────────┐
+    │                    CPU DOMAIN (500-1500 MHz)                     │
+    │                                                                  │
+    │  ┌──────┐  ┌──────┐  ┌──────┐  ┌──────┐                        │
+    │  │Core 0│  │Core 1│  │Core 2│  │Core 3│  (4x RISC-V CVA6)      │
+    │  └───┬──┘  └───┬──┘  └───┬──┘  └───┬──┘                        │
+    │      │        │        │        │                              │
+    │      └────┬───┴────────┴───┬────┘                               │
+    │           │                │                                    │
+    │      ┌────▼────────────────▼────┐                              │
+    │      │   L1 Cache per Core      │  (32KB I/D per core)         │
+    │      │   - Hit Rate: ~90%       │  2-3ns latency              │
+    │      │   - 4-way associative    │                              │
+    │      └────┬───────────────────┬─┘                              │
+    │           │                   │                                │
+    │           └───────┬───────────┘                                │
+    │                   │                                            │
+    │          ┌────────▼─────────┐                                 │
+    │          │  CDC Module      │  ← Clock Domain Crossing        │
+    │          │  (10 cycles)     │  (Sync CPU → IC domains)       │
+    │          │  ~10-11 ns       │                                 │
+    │          └────────┬─────────┘                                 │
+    │                   │                                            │
+    └───────────────────┼────────────────────────────────────────────┘
+                        │
+    ┌───────────────────▼────────────────────────────────────────────┐
+    │              LOCAL IC DOMAIN (300 MHz)                         │
+    │         (Commun pour tous les cœurs)                          │
+    │                                                                │
+    │  ┌──────────────────┐  ┌──────────────────┐                  │
+    │  │ Core 0           │  │ Core 1           │                  │
+    │  ├─ L2 256KB        │  ├─ L2 256KB        │  (L2 PRIVATISÉ)  │
+    │  ├─ Timer Local     │  ├─ Timer Local     │                  │
+    │  └─ ROM Local       │  └─ ROM Local       │  (Périphériques) │
+    │                                                                │
+    │  ┌──────────────────┐  ┌──────────────────┐                  │
+    │  │ Core 2           │  │ Core 3           │                  │
+    │  ├─ L2 256KB        │  ├─ L2 256KB        │                  │
+    │  ├─ Timer Local     │  ├─ Timer Local     │                  │
+    │  └─ ROM Local       │  └─ ROM Local       │                  │
+    │                                                                │
+    │  Spécifications Local IC:                                     │
+    │  - Frequency: 300 MHz (lent mais économe)                     │
+    │  - Latency: 5 ns                                              │
+    │  - Architecture: L2 privatisé (pas de contention)             │
+    │  - Périphériques: Timer + ROM embarqué                        │
+    │                                                                │
+    │          ┌─────────────────────────┐                          │
+    │          │  CDC Module             │                          │
+    │          │  (10 cycles)            │                          │
+    │          │  ~10-11 ns (à 900 MHz)  │                          │
+    │          └──────────┬──────────────┘                          │
+    │                     │                                         │
+    └─────────────────────┼───────────────────────────────────────────┘
+                          │
+    ┌─────────────────────▼───────────────────────────────────────────┐
+    │           DDR IC DOMAIN (300 MHz)                              │
+    │                                                                │
+    │  ┌──────────────────────────────────────────────────────────┐ │
+    │  │      TIME-SLOT MULTIPLEXING - DDR Access Control        │ │
+    │  │                                                          │ │
+    │  │  Slot 0 (333ns): Core 0 → DDR                          │ │
+    │  │  Slot 1 (333ns): Core 1 → DDR                          │ │
+    │  │  Slot 2 (333ns): Core 2 → DDR                          │ │
+    │  │  Slot 3 (333ns): Core 3 → DDR                          │ │
+    │  │                                                          │ │
+    │  │  ⚡ Chaque cœur a slot dédié!                          │ │
+    │  │  ✓ Pas de contention                                    │ │
+    │  │  ✓ Latency prédictible                                  │ │
+    │  │  ✓ Idéal pour temps réel                                │ │
+    │  └──────────────┬───────────────────────────────────────────┘ │
+    │                 │                                             │
+    │        ┌────────▼────────┐                                   │
+    │        │  DDR4 Controller│  800 MHz                          │
+    │        │  - tRCD: 13.75ns│  8 banks                          │
+    │        │  - tRP: 13.75ns │  Row-buffer hit: ~60%             │
+    │        │  - BL8          │  Avg latency: 50-65ns             │
+    │        └────────┬────────┘                                   │
+    │                 │                                             │
+    └─────────────────┼─────────────────────────────────────────────┘
+                      │
+                      ▼
+            ╔════════════════════╗
+            ║   DRAM Memory      ║
+            ║   (Physical)       ║
+            ╚════════════════════╝
+
+
+2️⃣  COMPARAISON - ARCHITECTURE AVANT/APRÈS
+================================================================================
+
+AVANT (Simple):                  APRÈS (Advanced):
+─────────────────               ──────────────────
+
+4 Cores @ 800 MHz          →    4 Cores @ 500-1500 MHz
+    ↓                              ↓ (par core: fréquence variable!)
+L1 Caches (32KB)           →    L1 Caches (32KB) + CDC
+    ↓                              ↓
+L2 PARTAGÉ (512KB)         →    L2 PRIVATISÉ (256KB/core)
+    ↓                              ↓ (Local IC 300 MHz)
+Interconnect contention    →    Timer + ROM locaux
+    ↓                              ↓
+Arbitrage DDR              →    Time-Slot Multiplexing
+    ↓                              ↓ (DDR IC 300 MHz)
+DDR LPDDR4 (800 MHz)       →    DDR4 (800 MHz)
+
+Goulots:                        Avantages:
+• L2 partagé saturé        →    • L2 privatisé: pas de contention
+• Contention IC            →    • Time slots: prédictible
+• Peu de localité          →    • CDC: domaines optimisés
+                               • Périphs locaux: latence réduite
+
+
+3️⃣  DÉTAIL CLOCK DOMAINS
+================================================================================
+
+                CPU Domain
+                500-1500 MHz
+           (Variable per Core)
+                   │
+            ┌──────┴──────┐
+            │   CDC (10c) │  ← Synchronisation
+            └──────┬──────┘
+                   │
+            Local IC Domain
+               300 MHz
+            (Fixed, Shared)
+           ┌────────┬───────────┐
+           │        │           │
+        L2 Cache  Timer      ROM
+        256KB     Local     Local
+        (Priv)    3ns       10ns
+           │        │           │
+           └────────┴───────────┘
+                   │
+            ┌──────┴──────┐
+            │   CDC (10c) │  ← Synchronisation
+            └──────┬──────┘
+                   │
+            DDR IC Domain
+               300 MHz
+          Time-Slot Mux
+           ┌────────┬────────┬────────┬────────┐
+           │        │        │        │        │
+         Slot0    Slot1    Slot2    Slot3
+        Core 0   Core 1   Core 2   Core 3
+        333ns    333ns    333ns    333ns
+         each     each     each     each
+                   │
+                DDR4
+               800 MHz
+              13.75ns
+              (tRCD)
+
+
+4️⃣  TIMELINE D'UNE TRANSACTION DDR COMPLÈTE
+================================================================================
+
+Scénario: Core 0 @ 900 MHz fait accès DDR
+
+Time(ns)  Event
+─────────────────────────────────────────────────────────
+0         Core 0 lance instruction
+
+3         L1 I-cache hit → continue
+
+6         Core 0 lance DATA READ
+
+10        L1 D-cache MISS
+
+15        L2 (Local IC) lookup → MISS
+
+20        Besoin DDR!
+
+20-31     CDC Crossing: CPU → DDR domain
+          (10 cycles @ 900MHz = 11.1ns)
+          Sync metastabilité, arbitrage
+
+31        Arbitrage DDR IC (time slot multiplexing)
+          Check: Core 0's slot = Slot 0
+
+31-50     Attendre slot:
+          Core 0 slot libre @ 31ns ✓
+          (Lucky! Pas d'attente)
+
+50-50     DDR access start
+
+50-90     DDR4 access:
+          - Row buffer check (probabiliste)
+          - tRCD: 13.75ns
+          - CAS latency + burst
+          - Total: ~40ns (50-90ns window)
+
+90-101    CDC Crossing: DDR → CPU domain
+          (10 cycles @ 900MHz = 11.1ns)
+          Return vers domaine CPU
+
+101       Core 0 reçoit DATA
+
+102       Core continue exécution
+
+
+5️⃣  L2 PRIVATISÉ - STRUCTURE PER-CORE
+================================================================================
+
+Core 0:
+┌────────────────────────────────┐
+│ L1 Cache (32KB)                │
+│ - Hit rate: 90.7%              │
+└────────┬───────────────────────┘
+         │
+    ┌────▼────────────────────┐
+    │ L2 PRIVATISÉ (256KB)     │
+    │ - Hit rate: 43.2%        │
+    │ - Size: 256 KB           │
+    │ - Assoc: 8-way           │
+    │ - Line: 64B              │
+    │ - Latency: 15ns          │
+    │                          │
+    │ NO contention!           │
+    │ Data local à Core 0      │
+    └────┬─────────────────────┘
+         │
+    ┌────▼────────────────────┐
+    │ Peripherals (Local IC)  │
+    │ - Timer: 3ns            │
+    │ - ROM: 10ns             │
+    │ - Addr: 0x8000xxxx      │
+    └────────────────────────┘
+
+Core 1:
+(Similar structure, indépendant)
+
+Core 2:
+(Similar structure, indépendant)
+
+Core 3:
+(Similar structure, indépendant)
+
+Résultat:
+- Each core a sua própria L2
+- Hit rates per-core différentes
+- ZERO contention pour L2
+
+
+6️⃣  TIME-SLOT MULTIPLEXING - VISUAL
+================================================================================
+
+DDR Bandwidth over time (300 MHz IC, 8 byte/cycle):
+
+Time(μs) 0     1     2     3     4     5
+         ▼     ▼     ▼     ▼     ▼     ▼
+         │     │     │     │     │     │
+Core 0   ├─────┤                 ├─────┤  Slot 0
+         │     │                 │     │  (333ns each)
+Core 1   │     ├─────┤           │     │  Slot 1
+         │     │     │           │     │  (333ns each)
+Core 2   │     │     ├─────┤     │     │  Slot 2
+         │     │     │     │     │     │  (333ns each)
+Core 3   │     │     │     ├─────┤     │  Slot 3
+         │     │     │     │     │     │  (333ns each)
+                                      │
+         ┼─────┼─────┼─────┼─────┼─────┤
+         0    333   666   999  1332  1665 (ns)
+
+✓ Chaque cœur accède à DDR dans son slot
+✓ Pas d'arbitrage complexe
+✓ Latency prédictible: [0-333ns attente] + [50-90ns DDR]
+
+
+7️⃣  CDC LATENCY PAR FRÉQUENCE CPU
+================================================================================
+
+CPU Frequency │ CDC Cycles │ CDC Latency (ns)
+───────────────┼────────────┼──────────────────
+500 MHz        │ 10         │ 20.0 ns
+700 MHz        │ 10         │ 14.3 ns
+900 MHz        │ 10         │ 11.1 ns  ← Default config
+1100 MHz       │ 10         │ 9.1 ns
+1300 MHz       │ 10         │ 7.7 ns
+1500 MHz       │ 10         │ 6.7 ns   ← Haute perf
+
+⚠️  Remarque: Latence FIXE en cycles
+             Mais variable en nanosecondes!
+             Important pour timing anályse
+
+
+8️⃣  STATS ATTENDUES - SIMULATION AVANCÉE
+================================================================================
+
+Configuration: 4 cores @ 900 MHz, 256KB L2 privatisé, CDC=10 cycles
+
+Performance:
+  IPC: ~0.082  (vs 0.113 en simple)
+  → CDC ajoute ~10-15% latence mais architecture meilleure
+
+Cache:
+  L1 Hit Rate: 90.5% (similaire)
+  L2 Hit Rate per core: 43% (vs 80% shared)
+  → Moins de hits, mais plus prédictible
+
+Memory:
+  DDR Accesses: ~342 (par 100µs)
+  DDR Avg Latency: 65.3 ns
+  → Prédictible grâce time slots
+
+CDC:
+  Crossings: 1523 (pour 100µs)
+  Latency impact: ~11ns par crossing
+  → Environ 17µs total CDC overhead
+
+
+9️⃣  AVANTAGES POUR AVIONIQUE
+================================================================================
+
+Requirement        Solution           Avantage
+───────────────────┼──────────────────┼────────────────────────
+Prédictibilité     Time-slot mux      Latency garanti
+                   (DDR)              Max ~400ns (slot + DDR)
+
+Isolation          L2 privatisé       Pas de timing attack
+                                      Pas de famine
+
+Determinism        CDC fixe 10cy      Synchronisation stable
+                   Clock domains      Pas de race conditions
+
+Low Latency        Local Timer/ROM    3-10ns vs 80+ns DDR
+  Timers
+
+Certification      All timings        Traces exhaustives
+  Support          documented         WCET calculable
+
+WCET Analysis      Tout connu!        Pire cas: 400ns DDR
+                   - CDC: 11ns        + 10ns CDC retour
+                   - Slot: 0-333ns    = ~420ns max
+
+
+🔟  CONFIGURATION RECOMMANDÉE POUR AVIONIQUE
+================================================================================
+
+SoCAdvancedConfig(
+    # CPU high-perf mais sûr
+    num_cores=4,
+    cpu_freq_mhz=900,              # Nominale prudente
+    
+    # Cache conservative
+    l1_size_kb=32,                 # Standard
+    l2_size_kb=256,                # Privatisé
+    
+    # Clock domains stables
+    local_ic_freq_mhz=300,         # Fixe, pas de DVFS
+    ddr_ic_freq_mhz=300,           # Fixe, garanti
+    
+    # DDR4 spécifications
+    ddr4_freq_mhz=800,
+    ddr4_tRCD_ns=13.75,            # Timings specs
+    
+    # CDC synchronisation stricte
+    cdc_latency_cycles=10,         # Standard RISC-V
+    
+    # Périphériques locaux obligatoires
+    has_local_timer=True,          # Pour interrupts
+    has_local_rom=True,            # Pour boot safe
+)
+
+Résultats attendus:
+  - IPC: 0.08-0.09
+  - Worst-case DDR: 420ns
+  - All jitter: deterministic
+  - Power: 2-3W (typical SoC)
+  - Certification path: clear!
+
+================================================================================
+FIN DES DIAGRAMMES - Architecture Avancée SoC RISC-V Multi-Domain
+================================================================================

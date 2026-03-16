@@ -1,0 +1,268 @@
+================================================================================
+                    SoC SIMULATOR - GRAPHIC VISUALIZATIONS
+================================================================================
+
+🎨 VOUS AVEZ 3 NOUVELLES RESSOURCES GRAPHIQUES:
+
+1️⃣  ARCHITECTURE_ASCII.md (2500 lignes)
+    └─ 10 diagrammes ASCII art détaillés
+       ├─ Vue générale complète
+       ├─ Hiérarchie cache L1/L2/DDR
+       ├─ Timeline d'exécution
+       ├─ Modèle de contention IC
+       ├─ Scalabilité multi-cœurs
+       ├─ Résultats statistiques
+       ├─ Impact fréquence CPU
+       ├─ Comparaison architectures
+       ├─ State machine simulation
+       └─ Graphiques ASCII (barres, courbes)
+
+2️⃣  ARCHITECTURE_VIEWER.html (1200 lignes)
+    └─ Page web INTERACTIVE
+       ├─ 5 onglets navigables
+       │  ├─ Tab 1: Architecture (SVG diagram)
+       │  ├─ Tab 2: Cache Hierarchy (détail)
+       │  ├─ Tab 3: Timeline (tableau exécution)
+       │  ├─ Tab 4: Résultats (statistiques)
+       │  └─ Tab 5: Comparaison (4 architectures)
+       ├─ Diagrammes SVG vectoriels
+       ├─ Cartes statistiques colorées
+       ├─ Graphiques canvas
+       ├─ Responsive design (desktop/mobile)
+       └─ Aucune dépendance externe
+
+3️⃣  analyze_results.py (250 lignes)
+    └─ Générateur d'analyses ASCII
+       ├─ Graphiques en barres
+       ├─ Graphiques en courbes
+       ├─ Tableaux formatés
+       ├─ Analyses détaillées
+       └─ Exécution: python3 analyze_results.py
+
+4️⃣  VISUALIZATIONS_GUIDE.md (400 lignes)
+    └─ Guide complet des 3 ressources
+       ├─ Comment utiliser chacune
+       ├─ Comparaison des approches
+       ├─ Workflows pratiques
+       ├─ Accès sur tous appareils
+       └─ Tips & troubleshooting
+
+================================================================================
+
+📊 RÉSUMÉ DES LIVRABLES GRAPHIQUES:
+
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  Documentation (11 fichiers)                               │
+│  ├─ 00_LIRE_DABORD.md            (Début)                  │
+│  ├─ QUICKSTART.md                (5 min guide)             │
+│  ├─ VSCODE_SETUP_STEPS.md        (Installation)           │
+│  ├─ VSCODE_GUIDE.md              (Usage)                  │
+│  ├─ VSCODE_CHEATSHEET.md         (Raccourcis)             │
+│  ├─ README.md                    (Technique)              │
+│  ├─ INDEX.md                     (Navigation)             │
+│  ├─ ARCHITECTURE_ASCII.md        ⭐ DIAGRAMMES            │
+│  ├─ VISUALIZATIONS_GUIDE.md      ⭐ GUIDE GRAPHIQUES      │
+│  ├─ MANIFEST.txt                 (Contenu)                │
+│  └─ README_FIRST.txt             (Index)                  │
+│                                                             │
+│  Code Exécutable (3 fichiers)                             │
+│  ├─ soc_sim_standalone.py        (Simulateur)             │
+│  ├─ sweep_params_standalone.py   (Exploration)            │
+│  └─ examples.py                  (Analyses)               │
+│                                                             │
+│  Visualisations ⭐ NEW (4 fichiers)                        │
+│  ├─ ARCHITECTURE_ASCII.md        (Diagrammes texte)       │
+│  ├─ ARCHITECTURE_VIEWER.html     (Interface web)          │
+│  ├─ analyze_results.py           (Générateur graphes)     │
+│  └─ VISUALIZATIONS_GUIDE.md      (Guide utilisation)      │
+│                                                             │
+│  Configuration VS Code (3 fichiers)                       │
+│  ├─ launch.json                  (Debug)                  │
+│  ├─ tasks.json                   (Tâches)                 │
+│  └─ settings.json                (Prefs)                  │
+│                                                             │
+│  📊 TOTAL: 19 fichiers | 224 KB | 6000+ lignes           │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+
+================================================================================
+
+🎯 COMPARAISON DES VISUALISATIONS:
+
+┌────────────────────┬──────────────┬──────────────┬──────────────┐
+│ Aspect             │ ASCII Diags  │ HTML Viewer  │ Python Anal. │
+├────────────────────┼──────────────┼──────────────┼──────────────┤
+│ Format             │ Markdown .md │ .html        │ Python script│
+│ Accès              │ VS Code      │ Navigateur   │ Terminal     │
+│ Interactivité      │ Statique     │ ✓ Onglets   │ Semi (CLI)   │
+│ Graphiques         │ ASCII art    │ SVG canvas  │ ASCII texte  │
+│ Dépendances        │ Aucune       │ Aucune       │ Python 3.7+  │
+│ Responsive         │ N/A          │ ✓ Mobile     │ N/A          │
+│ Détail             │ ⭐⭐⭐⭐⭐    │ ⭐⭐⭐⭐      │ ⭐⭐⭐       │
+│ Facilité           │ Lecture      │ Exploration  │ Analyse      │
+│ Meilleur pour      │ Comprendre   │ Vue globale  │ Résultats    │
+│ Temps d'accès      │ Immédiat     │ Immédiat     │ 1 min (sim)  │
+└────────────────────┴──────────────┴──────────────┴──────────────┘
+
+================================================================================
+
+🚀 UTILISATION IMMÉDIATE:
+
+1️⃣  VUE ARCHITECTURE (2 minutes)
+    → Double-cliquer: ARCHITECTURE_VIEWER.html
+    → Voir onglet 1 (Vue d'ensemble)
+    → OU lire: ARCHITECTURE_ASCII.md (sections 1-2)
+
+2️⃣  COMPRENDRE LE FONCTIONNEMENT (15 minutes)
+    → Lire: ARCHITECTURE_ASCII.md complètement
+    → Voir timelines (sections 3-4)
+    → Étudier state machine (section 9)
+
+3️⃣  ANALYSER RÉSULTATS (5 minutes)
+    → Exécuter: python3 sweep_params_standalone.py
+    → Puis: python3 analyze_results.py
+    → Voir tableaux et graphiques ASCII
+
+4️⃣  PRÉSENTER VISUELLEMENT (20 minutes)
+    → Screenshots: ARCHITECTURE_VIEWER.html (tous les tabs)
+    → Copier: Diagrammes ARCHITECTURE_ASCII.md pertinents
+    → Intégrer dans PowerPoint/Word
+
+================================================================================
+
+📱 ACCÈS PAR APPAREIL:
+
+┌─────────────────────────┬──────────────────────────────────┐
+│ Appareil                │ Accès aux visualisations         │
+├─────────────────────────┼──────────────────────────────────┤
+│ Windows PC              │ ✓ Tous (double-cliquer HTML)     │
+│ macOS                   │ ✓ Tous (Safari/Chrome)           │
+│ Linux                   │ ✓ Tous (Firefox)                 │
+│ VS Code (local)         │ ✓ Tous (ouvrir fichiers)         │
+│ VS Code Web (iPad)      │ ✓ ASCII.md + HTML + Python       │
+│ iPhone/Android          │ ✓ HTML Viewer (responsive)       │
+│ Tablette               │ ✓ HTML Viewer (mieux)            │
+│ Imprimé (PDF)          │ ✓ ASCII.md exporté en PDF        │
+└─────────────────────────┴──────────────────────────────────┘
+
+================================================================================
+
+💡 RECOMMANDATIONS D'UTILISATION:
+
+Phase 1: DÉCOUVERTE (30 minutes)
+  1. QUICKSTART.md (5 min)
+  2. ARCHITECTURE_VIEWER.html Tab 1 (5 min)
+  3. ARCHITECTURE_ASCII.md section 1 (10 min)
+  4. Exécuter soc_sim_standalone.py (F5 en VS Code)
+  5. Voir résultats texte (5 min)
+  ✓ Compréhension: Basique mais solide
+
+Phase 2: EXPLORATION (1 heure)
+  1. ARCHITECTURE_ASCII.md sections 3-4 (20 min)
+  2. ARCHITECTURE_VIEWER.html Tabs 2-3 (10 min)
+  3. Exécuter sweep_params_standalone.py
+  4. python3 analyze_results.py
+  5. Étudier résultats (15 min)
+  ✓ Compréhension: Détaillée avec insights
+
+Phase 3: EXPERTISE (2-3 heures)
+  1. ARCHITECTURE_ASCII.md complètement (30 min)
+  2. Lire soc_sim_standalone.py source code (30 min)
+  3. Modifier et experimenter (1 heure)
+  4. Créer graphiques personnalisés
+  ✓ Compréhension: Maîtrise complète
+
+================================================================================
+
+🎨 APERÇU DES VISUALISATIONS:
+
+ARCHITECTURE_ASCII.md - Exemple:
+  ┌──────────────────────────────────┐
+  │  4 Cores @ 800 MHz              │
+  ├────────────────────────────────┤
+  │  ├─ L1 Cache: 32KB (90% HR)    │
+  │  ├─ L2 Cache: 512KB (80% HR)   │
+  │  ├─ IC: 25.6 GB/s (99% util)   │  ⚠️
+  │  └─ DDR: LPDDR4-800 (60% hit)  │
+  │                                 │
+  │  IPC: 0.113 (limited by IC BW) │
+  └──────────────────────────────────┘
+
+ARCHITECTURE_VIEWER.html - Exemple:
+  [Page web moderne avec 5 onglets, diagrammes SVG, 
+   cartes colorées, graphiques canvas, responsive design]
+
+analyze_results.py - Exemple:
+  IPC vs Frequency:
+  │
+0.2│ ●
+  │  ●
+0.1│   ●
+  │    ●
+  │     ●
+  └──────────────
+    400 600 800 1000 1200 MHz
+    
+  ⟹ IPC décroît avec fréquence
+  ⟹ Goulot = interconnect bandwidth
+
+================================================================================
+
+📖 FICHIERS IMPORTANTS PAR CAS D'USAGE:
+
+"Je veux voir architecture rapidement"
+  → ARCHITECTURE_VIEWER.html (2 min)
+
+"Je veux comprendre détail technique"
+  → ARCHITECTURE_ASCII.md (30 min)
+
+"Je viens d'exécuter sweep, analyser"
+  → python3 analyze_results.py (1 min)
+
+"Je dois présenter aux managers"
+  → ARCHITECTURE_VIEWER.html Tabs 1 + 4 (screenshots)
+
+"Je débogue un problème"
+  → ARCHITECTURE_ASCII.md section 9 (state machine)
+
+"Je veux tout apprendre"
+  → Lire dans l'ordre: README → ASCII → HTML → Run
+
+================================================================================
+
+✅ CHECKLIST VISUALISATIONS:
+
+- [ ] Téléchargé ARCHITECTURE_ASCII.md
+- [ ] Téléchargé ARCHITECTURE_VIEWER.html
+- [ ] Téléchargé analyze_results.py
+- [ ] Téléchargé VISUALIZATIONS_GUIDE.md
+- [ ] Ouvert ARCHITECTURE_VIEWER.html dans navigateur
+- [ ] Cliqué sur les 5 onglets (ça marche!)
+- [ ] Lire au moins 1 section ASCII.md
+- [ ] Exécuté sweep_params_standalone.py
+- [ ] Exécuté analyze_results.py
+- [ ] Compris les différences entre les 3 types
+- [ ] Choisi mon type préféré pour analyser
+- [ ] Prêt à explorer/documenter!
+
+================================================================================
+
+🎁 BONUS INCLUS:
+
+✓ 4 ressources graphiques différentes
+✓ Aucune dépendance externe (pas de matplotlib, etc.)
+✓ Responsive design HTML (fonctionne sur mobile)
+✓ Graphiques ASCII pour terminal/console
+✓ Guide complet de navigation
+✓ Workflows pratiques
+✓ Tips d'utilisation
+
+================================================================================
+
+Bon explorer visuellement! 🎨🚀
+
+Pour démarrer: ARCHITECTURE_VIEWER.html ou ARCHITECTURE_ASCII.md
+Ou lire le guide complet: VISUALIZATIONS_GUIDE.md
+
+================================================================================
